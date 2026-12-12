@@ -323,9 +323,9 @@ def build(tag, olas_dir):
         if lk.get(key, {}).get("cage_free_share_strict_pct") is not None
     )
     single = [k for k in RETAILER_ORDER if lk.get(k, {}).get("shell_egg_listings") == 1]
-    single_lv = (f"<li>{' un '.join(single)} tiešsaistē ir tikai viena olu pozīcija, tāpēc to bezsprostu īpatsvars un mediānā cena balstās uz vienu produktu un var neatspoguļot visu veikala plauktu"
+    single_lv = (f"<li>{' un '.join(single)} tiešsaistē ir tikai viena olu pozīcija, tāpēc {'tā' if len(single) == 1 else 'to'} bezsprostu īpatsvars un mediānā cena balstās uz vienu produktu un var neatspoguļot visu veikala plauktu"
                  + (" (top! vietne rāda tikai TOP pašu zīmola TIP TOP olas)" if "top!" in single else "") + ".</li>") if single else ""
-    single_en = (f"<li>{' and '.join(single)} list only one egg product online, so their cage-free share and median price rest on a single product and may not reflect the whole store shelf"
+    single_en = (f"<li>{' and '.join(single)} {'lists' if len(single) == 1 else 'list'} only one egg product online, so {'its' if len(single) == 1 else 'their'} cage-free share and median price rest on a single product and may not reflect the whole store shelf"
                  + (" (etop.lv shows only TOP's own TIP TOP brand)" if "top!" in single else "") + ".</li>") if single else ""
     med_items = [(k, lk.get(k, {}).get("median_price_per_egg")) for k in RETAILER_ORDER]
     med_list_lv = ", ".join(f"{k} {fmt_eur(v)} €/olu" for k, v in med_items if v is not None)
@@ -385,7 +385,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Metode</h2>
-  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, arī tās, kas īslaicīgi nav pieejamas, un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio). Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
+  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, arī tās, kas īslaicīgi nav pieejamas, un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio) vai, ja nosaukumā nav ne koda, ne atslēgvārdu, Barboras produkta lapas aprakstā. Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
 
   <h2>Sortimenta segums</h2>
   <p>No sešiem lielajiem tīkliem {have_lv} ir mašīnlasāms tiešsaistes olu katalogs ({names_lv}{lidl_note_lv}).{lidl_offer_lv}{top_lv}{lidl_gap_lv} Pārējie:</p>
@@ -437,7 +437,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Method</h2>
-  <p>Every chicken shell-egg listing in each retailer's online catalogue, including listings temporarily out of stock, was read and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic). Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
+  <p>Every chicken shell-egg listing in each retailer's online catalogue, including listings temporarily out of stock, was read and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic) or, where the name has neither, in Barbora's product-page description. Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
 
   <h2>Coverage</h2>
   <p>Of six large chains, {have_en} have a machine-readable online egg catalogue ({names_en}{lidl_note_en}).{lidl_offer_en}{top_en}{lidl_gap_en} The others:</p>
