@@ -7,6 +7,8 @@
 // brīvi turētu / bio / eko). Before the relaunch the same objects were in a
 // `window.b_productList = [ ... ]` array (versions/barbora_20261102v1.mjs).
 
+import { classify, isShellEgg } from "../classify.mjs";
+
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const CATEGORIES = [
   "https://barbora.lv/c/ATPC/piena-produkti-un-olas/olas",            // parent eggs category (complete)
@@ -104,11 +106,32 @@ async function fetchProducts(url, waits) {
   }
 }
 
+// Eggs per pack from the title; same pattern as packCount() in run_scrape_lv.mjs.
+const PACK_RE = /(\d+)\s*(?:gab|gb)\b/i;
+
+// Product-page description for a listing whose title carries no housing type
+// (2026-12-12: "Vistu olas A kategorija XL BALTICOVO 10gab." has the meta
+// description "Kūtī dētas olas BALTICOVO XL"). The <meta name="description"> tag
+// is read first, then the "description" field of the page JSON. One request, no
+// retry: on any failure the listing stays unclassified and the reason is logged.
+async function fetchDescription(url) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "lv-LV,lv;q=0.9,en;q=0.8" } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const html = await r.text();
+  const meta = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i);
+  if (meta && meta[1].trim()) {
+    return meta[1].replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+  }
+  const js = html.match(/"description":("(?:[^"\\]|\\.)*")/);
+  if (js) return JSON.parse(js[1]).trim();
+  throw new Error("no description on the product page");
+}
+
 export async function scrape({ waits = [15_000, 45_000] } = {}) {
   const out = [];
   const seen = new Set();
   const failures = [];
-  let skipped = 0;
+  let outOfStock = 0;
   for (const url of CATEGORIES) {
     const { products, tries } = await fetchProducts(url, waits);
     if (tries.length) console.log(`  Barbora: ${products.length ? "recovered after" : "gave up after"} ${tries.length} failed attempt(s): ${tries.join(" | ")}`);
@@ -116,11 +139,20 @@ export async function scrape({ waits = [15_000, 45_000] } = {}) {
     for (const p of products) {
       const id = p.id || p.title;
       if (!p.title || seen.has(id)) continue;
-      // Barbora keeps out-of-stock lines in the category with status "outOfStock"
-      // (2026-11-21: 5 of 8 shell-egg lines, incl. the 4 cheapest). They are not on
-      // the shelf, so they are not counted. A missing status is kept (unknown).
-      if (typeof p.status === "string" && p.status !== "active") { skipped++; continue; }
       seen.add(id);
+      // Barbora keeps out-of-stock lines in the category with status "outOfStock"
+      // (2026-11-21: 5 of 8 shell-egg lines, incl. the 4 cheapest). Since
+      // 2026-12-12 every listed line is counted, in stock or not, the same rule as
+      // Rimi (whose "temporarily unavailable" cards were always counted). An
+      // out-of-stock shell-egg line without a usable price or pack size is skipped.
+      const inStock = typeof p.status !== "string" || p.status === "active";
+      if (!inStock) {
+        if (isShellEgg({ name: p.title }) && !(Number(p.price) > 0 && PACK_RE.test(p.title))) {
+          console.log(`  Barbora: skipped out-of-stock "${p.title}" (status ${p.status}): no usable price or pack size (price ${p.price})`);
+          continue;
+        }
+        outOfStock++;
+      }
       const price = p.price;
       out.push({
         retailer: "Barbora",
@@ -131,12 +163,29 @@ export async function scrape({ waits = [15_000, 45_000] } = {}) {
         price_text: price != null ? `${price} EUR` : "",
         unit_price: null,
         category_path: (p.categoryPathUrl || "").replace(/^c\/[^/]+\//, ""),
+        product_url: p.url ? `https://barbora.lv/produkti/${p.url}` : "",
+        stock_status: typeof p.status === "string" ? p.status : "",
         tipo_produccion: "",
       });
     }
     await new Promise(res => setTimeout(res, 300));
   }
-  if (skipped) console.log(`  Barbora: skipped ${skipped} product(s) not in stock`);
+  if (outOfStock) console.log(`  Barbora: ${outOfStock} listed product(s) out of stock, counted`);
   if (out.length === 0) throw new Error(`Barbora: no products parsed after retries (${failures.join(" | ")})`);
+
+  // Shell-egg listings whose title gives no housing type: read the product-page
+  // description, one page at a time, and pass it to the classifier with the name.
+  for (const row of out) {
+    if (!isShellEgg(row) || classify(row).code !== null) continue;
+    if (!row.product_url) { console.log(`  Barbora: "${row.name}" unclassified; no product URL`); continue; }
+    try {
+      row.description = await fetchDescription(row.product_url);
+      const c = classify(row);
+      console.log(`  Barbora: "${row.name}" product page says "${row.description}" -> ${c.code === null ? "still unclassified" : `code ${c.code}`}`);
+    } catch (e) {
+      console.log(`  Barbora: "${row.name}" unclassified; product page fetch failed (${e.message})`);
+    }
+    await new Promise(res => setTimeout(res, 300));
+  }
   return out;
 }

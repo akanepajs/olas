@@ -48,12 +48,21 @@ const EGG_CODE_DIGIT = /\bN[ro]\.?\s*([0-3])\b/i;
 const CODE_LABEL = { 0: "organic", 1: "free-range", 2: "barn", 3: "caged" };
 
 export function classify(product) {
-  // product: { name, tipo_produccion?, ... }
+  // product: { name, tipo_produccion?, description?, ... }
   const rawTipo = (product.tipo_produccion || "").trim().toLowerCase();
   if (rawTipo && FIELD_MAP[rawTipo] !== undefined) {
     return { code: FIELD_MAP[rawTipo], source: "tipo_produccion_field", confidence: "high" };
   }
-  const name = product.name || "";
+  const byName = classifyText(product.name || "");
+  if (byName.code !== null || !product.description) return byName;
+  // Product-page description, fetched by a retailer scraper only for listings
+  // whose name carries no housing signal (Barbora "Vistu olas A kategorija XL
+  // BALTICOVO 10gab.", description "Kūtī dētas olas BALTICOVO XL", 2026-12-12).
+  const byDesc = classifyText(String(product.description));
+  return byDesc.code === null ? byName : { ...byDesc, source: `${byDesc.source}_description` };
+}
+
+function classifyText(name) {
   // Explicit production-system keyword first (sprostos / kūtī / brīvās / eko /
   // jaula / suelo ...). These are unambiguous, so they take precedence over a
   // bare "Nr.X / No.X" token, which can also appear as a marketing label

@@ -54,6 +54,7 @@ export async function scrape() {
   const items = Array.isArray(d.items) ? d.items : [];
   const out = [];
   const seen = new Set();
+  let futureSkipped = 0;
   for (const it of items) {
     if (it.resultClass !== "product") continue;
     const g = it.gridbox && it.gridbox.data;
@@ -65,6 +66,17 @@ export async function scrape() {
     const path = String(g.canonicalPath || g.canonicalUrl || "");
     if (!path.startsWith("/p/") || seen.has(path)) continue;
     seen.add(path);
+    // Lidl's eggs are dated weekly offers. A badge of type
+    // IN_STORE_FROM_FUTURE_DATE_RANGE ("Veikalā no 14.12. līdz 20.12.", checked
+    // 2026-12-12) means the offer has not reached the shops yet, so it is skipped.
+    const badges = (g.stockAvailability && g.stockAvailability.badgeInfo && Array.isArray(g.stockAvailability.badgeInfo.badges))
+      ? g.stockAvailability.badgeInfo.badges : [];
+    const future = badges.find(b => b && b.type === "IN_STORE_FROM_FUTURE_DATE_RANGE");
+    if (future) {
+      futureSkipped++;
+      console.log(`  Lidl: skipped "${title}" (${path}): not in store yet (${future.text || future.type})`);
+      continue;
+    }
 
     let price = null, baseText = "", packText = "";
     const pd = g.price;
@@ -115,6 +127,6 @@ export async function scrape() {
     });
   }
 
-  if (out.length === 0) throw new Error("Lidl: no egg products in search results (assortment gap or API/filter change)");
+  if (out.length === 0) throw new Error(`Lidl: no egg products in search results (assortment gap or API/filter change${futureSkipped ? `; ${futureSkipped} not in store yet, skipped` : ""})`);
   return out;
 }

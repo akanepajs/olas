@@ -176,6 +176,24 @@ def pack_phrases(listings):
             f"pack price divided by the number of eggs per pack, so {en_sizes}egg packs compare fairly")
 
 
+def unknown_sentences(n):
+    # Built from the day's unclassified count; it was a fixed "0 unknowns" line
+    # that was false on 2026-12-10 and 12-11 (one Barbora listing unlabelled).
+    if n == 0:
+        return ("Visām pozīcijām bija ražošanas marķējums (0 neklasificētu), tāpēc valsts īpatsvara korekcija rezultātu nemaina.",
+                "Every listing carried a production label (0 unknowns), so the national-anchor adjustment leaves the figure unchanged.")
+    # Latvian numerals ending in 1 (but not 11) take the singular.
+    if n % 10 == 1 and n % 100 != 11:
+        lv = f"{n} pozīcijai nebija ražošanas marķējuma; iekavās ir īpatsvars, kurā tā pieskaitīta ar valsts bezsprostu īpatsvaru ({NATIONAL_CF_PCT}%)."
+    else:
+        lv = f"{n} pozīcijām nebija ražošanas marķējuma; iekavās ir īpatsvars, kurā tās pieskaitītas ar valsts bezsprostu īpatsvaru ({NATIONAL_CF_PCT}%)."
+    if n == 1:
+        en = f"1 listing had no production label; the figure in brackets counts it at the national cage-free share ({NATIONAL_CF_PCT}%)."
+    else:
+        en = f"{n} listings had no production label; the figure in brackets counts them at the national cage-free share ({NATIONAL_CF_PCT}%)."
+    return lv, en
+
+
 def table_html(rows, lang):
     head_lv = ["Tirgotājs", "SKU (n)", "Bioloģiskās", "Brīvās", "Kūtī", "Sprostos", "Bezsprostu %", "Mediānā €/olu"]
     head_en = ["Retailer", "SKUs (n)", "Organic", "Free-range", "Barn", "Caged", "Cage-free %", "Median €/egg"]
@@ -340,6 +358,9 @@ def build(tag, olas_dir):
     top_en = " etop.lv shows only TOP's own-brand products." if "top!" in gapped else ""
     lidl_note_lv = "; Lidl piedāvā nelielu olu sortimentu" if "Lidl" in have else ""
     lidl_note_en = "; Lidl carries a small egg range" if "Lidl" in have else ""
+    lidl_offer_lv = " Lidl olas ir nedēļas piedāvājumi ar datumiem." if "Lidl" in have else ""
+    lidl_offer_en = " Lidl's eggs are dated weekly offers." if "Lidl" in have else ""
+    unk_lv, unk_en = unknown_sentences(sum(r.get("unknown") or 0 for r in lrows))
 
 
     body_lv = f"""  <h1>Bezsprostu olu īpatsvars Latvijas mazumtirgotāju sortimentā</h1>
@@ -364,16 +385,17 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Metode</h2>
-  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio). Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. Visām pozīcijām bija ražošanas marķējums (0 neklasificētu), tāpēc valsts īpatsvara korekcija rezultātu nemaina.</p>
+  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, arī tās, kas īslaicīgi nav pieejamas, un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio). Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
 
   <h2>Sortimenta segums</h2>
-  <p>No sešiem lielajiem tīkliem {have_lv} ir mašīnlasāms tiešsaistes olu katalogs ({names_lv}{lidl_note_lv}).{top_lv}{lidl_gap_lv} Pārējie:</p>
+  <p>No sešiem lielajiem tīkliem {have_lv} ir mašīnlasāms tiešsaistes olu katalogs ({names_lv}{lidl_note_lv}).{lidl_offer_lv}{top_lv}{lidl_gap_lv} Pārējie:</p>
   {stubs_lv}
 
   <h2>Ierobežojumi</h2>
   <ul>
     <li>Šis ir plauktu klātbūtnes rādītājs pēc SKU skaita, nevis pārdošanas apjoma īpatsvars. Tirgotājs ar 90% bezsprostu SKU joprojām var pārdot daudz sprostos dētu olu, ja lētākās, liela apjoma olas ir sprostos dētas.</li>
     {single_lv}
+    <li>Arī pozīcijas, kas īslaicīgi nav pieejamas, ir skaitītas, tāpēc rādītājs raksturo tirgotāja sortimentu, nevis to, kas konkrētajā dienā ir noliktavā. Lidl piedāvājumi, kas vēl nav nonākuši veikalos, nav skaitīti.</li>
     <li>{NATIONAL_CF_PCT}% atsauce ir ražošanas jaudas (dējējvistu vietu) īpatsvars, nevis mazumtirdzniecības apjoms.</li>
     <li>Cena ir norādītā cena (var ietvert akcijas) dalīta ar olu skaitu; nav svērta pēc pārdotā apjoma.</li>
   </ul>
@@ -415,16 +437,17 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Method</h2>
-  <p>Every chicken shell-egg listing in each retailer's online catalogue was read and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic). Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. Every listing carried a production label (0 unknowns), so the national-anchor adjustment leaves the figure unchanged.</p>
+  <p>Every chicken shell-egg listing in each retailer's online catalogue, including listings temporarily out of stock, was read and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic). Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
 
   <h2>Coverage</h2>
-  <p>Of six large chains, {have_en} have a machine-readable online egg catalogue ({names_en}{lidl_note_en}).{top_en}{lidl_gap_en} The others:</p>
+  <p>Of six large chains, {have_en} have a machine-readable online egg catalogue ({names_en}{lidl_note_en}).{lidl_offer_en}{top_en}{lidl_gap_en} The others:</p>
   {stubs_en}
 
   <h2>Limitations</h2>
   <ul>
     <li>Shelf presence by SKU count, not sales volume. A retailer with 90% cage-free SKUs could still sell many caged eggs if the cheap, high-volume lines are caged.</li>
     {single_en}
+    <li>Listings temporarily out of stock are counted too, so the indicator describes the retailer's range, not what is in stock on a given day. Lidl offers that have not yet reached the shops are not counted.</li>
     <li>The {NATIONAL_CF_PCT}% reference is production capacity (laying-hen places), not retail volume.</li>
     <li>Price is the listed price (may include promotions) divided by egg count; not weighted by sales volume.</li>
   </ul>
