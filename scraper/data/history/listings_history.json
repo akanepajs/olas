@@ -48556,17 +48556,6 @@
   {
     "date": "2026-12-12",
     "retailer": "Barbora",
-    "name": "Kūtī dētas olas ZEMNIEKU A kategorija 10gab.",
-    "eu_code": 2,
-    "production_label": "barn",
-    "cage_free": true,
-    "price_eur": 2.69,
-    "pack_count": 10,
-    "price_per_egg": 0.269
-  },
-  {
-    "date": "2026-12-12",
-    "retailer": "Barbora",
     "name": "Kūtī dētas olas 10gab.",
     "eu_code": 2,
     "production_label": "barn",
@@ -48622,17 +48611,6 @@
   {
     "date": "2026-12-12",
     "retailer": "Barbora",
-    "name": "Vistu olas WELL DONE Eco M 10gab.",
-    "eu_code": 0,
-    "production_label": "organic",
-    "cage_free": true,
-    "price_eur": 3.19,
-    "pack_count": 10,
-    "price_per_egg": 0.319
-  },
-  {
-    "date": "2026-12-12",
-    "retailer": "Barbora",
     "name": "Vistu olas A kategorija XL BALTICOVO 10gab.",
     "eu_code": 2,
     "production_label": "barn",
@@ -48644,6 +48622,17 @@
   {
     "date": "2026-12-12",
     "retailer": "Barbora",
+    "name": "Kūtī dētas olas ZEMNIEKU A kategorija 10gab.",
+    "eu_code": 2,
+    "production_label": "barn",
+    "cage_free": true,
+    "price_eur": 2.69,
+    "pack_count": 10,
+    "price_per_egg": 0.269
+  },
+  {
+    "date": "2026-12-12",
+    "retailer": "Barbora",
     "name": "Kūtī dētas olas BALTICOVO Lielās Brokastu 10gab.",
     "eu_code": 2,
     "production_label": "barn",
@@ -48651,6 +48640,17 @@
     "price_eur": 2.79,
     "pack_count": 10,
     "price_per_egg": 0.279
+  },
+  {
+    "date": "2026-12-12",
+    "retailer": "Barbora",
+    "name": "Vistu olas WELL DONE Eco M 10gab.",
+    "eu_code": 0,
+    "production_label": "organic",
+    "cage_free": true,
+    "price_eur": 3.19,
+    "pack_count": 10,
+    "price_per_egg": 0.319
   },
   {
     "date": "2026-12-12",
