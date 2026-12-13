@@ -18,12 +18,25 @@ export async function scrape() {
   const seen = new Set();
   // data-gtm-eec-product='{"id":"812416","name":"Olas ... Nr.3 ...","price":1.99,...}'
   const re = /data-gtm-eec-product='([^']+)'/g;
-  let m, skipped = 0;
-  while ((m = re.exec(html))) {
+  // Since 2026-12-13 only listings that can be bought online that day are
+  // counted, the same rule as Barbora (Art's ruling). Rimi shows unavailable
+  // cards with the text "Īslaicīgi nav pieejamas e-veikalā" in place of the
+  // price (2026-12-13: 5 of 19 cards, 4 of them shell eggs). The card text is
+  // taken from this product's JSON attribute up to the next product's.
+  const matches = [...html.matchAll(re)];
+  let skipped = 0, unavailable = 0;
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i];
     let p;
     try { p = JSON.parse(m[1]); } catch { skipped++; continue; }
     if (!p || !p.name || seen.has(p.id)) continue;
     seen.add(p.id);
+    const card = html.slice(m.index, i + 1 < matches.length ? matches[i + 1].index : m.index + 20000);
+    if (/[IĪ]slaic[iī]gi nav pieejam/i.test(card)) {
+      unavailable++;
+      console.log(`  Rimi: skipped "${p.name}": temporarily unavailable online`);
+      continue;
+    }
     out.push({
       retailer: "Rimi",
       source: "rimi_html",
@@ -38,6 +51,7 @@ export async function scrape() {
     });
   }
   if (skipped) console.error(`  Rimi: skipped ${skipped} unparseable product blob(s)`);
+  if (unavailable) console.log(`  Rimi: skipped ${unavailable} product(s) temporarily unavailable online`);
   if (out.length === 0) throw new Error("Rimi: no products parsed (page structure may have changed)");
   return out;
 }

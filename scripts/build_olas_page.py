@@ -385,7 +385,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Metode</h2>
-  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, arī tās, kas īslaicīgi nav pieejamas, un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio) vai, ja nosaukumā nav ne koda, ne atslēgvārdu, Barboras produkta lapas aprakstā. Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
+  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē (pozīcijas, kas īslaicīgi nav pieejamas vai nav noliktavā, izlaistas), un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio) vai, ja nosaukumā nav ne koda, ne atslēgvārdu, Barboras produkta lapas aprakstā. Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
 
   <h2>Sortimenta segums</h2>
   <p>No sešiem lielajiem tīkliem {have_lv} ir mašīnlasāms tiešsaistes olu katalogs ({names_lv}{lidl_note_lv}).{lidl_offer_lv}{top_lv}{lidl_gap_lv} Pārējie:</p>
@@ -395,7 +395,7 @@ def build(tag, olas_dir):
   <ul>
     <li>Šis ir plauktu klātbūtnes rādītājs pēc SKU skaita, nevis pārdošanas apjoma īpatsvars. Tirgotājs ar 90% bezsprostu SKU joprojām var pārdot daudz sprostos dētu olu, ja lētākās, liela apjoma olas ir sprostos dētas.</li>
     {single_lv}
-    <li>Arī pozīcijas, kas īslaicīgi nav pieejamas, ir skaitītas, tāpēc rādītājs raksturo tirgotāja sortimentu, nevis to, kas konkrētajā dienā ir noliktavā. Lidl piedāvājumi, kas vēl nav nonākuši veikalos, nav skaitīti.</li>
+    <li>Skaitītas tikai pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē, tāpēc pozīciju skaits un mediāna mainās līdzi krājumiem, un īslaicīgi nepieejama pozīcija tajā dienā nav redzama. Lidl piedāvājumi, kas vēl nav nonākuši veikalos, nav skaitīti.</li>
     <li>{NATIONAL_CF_PCT}% atsauce ir ražošanas jaudas (dējējvistu vietu) īpatsvars, nevis mazumtirdzniecības apjoms.</li>
     <li>Cena ir norādītā cena (var ietvert akcijas) dalīta ar olu skaitu; nav svērta pēc pārdotā apjoma.</li>
   </ul>
@@ -437,7 +437,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Method</h2>
-  <p>Every chicken shell-egg listing in each retailer's online catalogue, including listings temporarily out of stock, was read and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic) or, where the name has neither, in Barbora's product-page description. Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
+  <p>Every chicken shell-egg listing in each retailer's online catalogue that could be bought online that day was read (listings temporarily unavailable or out of stock were skipped) and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic) or, where the name has neither, in Barbora's product-page description. Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
 
   <h2>Coverage</h2>
   <p>Of six large chains, {have_en} have a machine-readable online egg catalogue ({names_en}{lidl_note_en}).{lidl_offer_en}{top_en}{lidl_gap_en} The others:</p>
@@ -447,7 +447,7 @@ def build(tag, olas_dir):
   <ul>
     <li>Shelf presence by SKU count, not sales volume. A retailer with 90% cage-free SKUs could still sell many caged eggs if the cheap, high-volume lines are caged.</li>
     {single_en}
-    <li>Listings temporarily out of stock are counted too, so the indicator describes the retailer's range, not what is in stock on a given day. Lidl offers that have not yet reached the shops are not counted.</li>
+    <li>Only listings that could be bought online that day are counted, so listing counts and medians move with stock, and a line that is temporarily unavailable does not show that day. Lidl offers that have not yet reached the shops are not counted.</li>
     <li>The {NATIONAL_CF_PCT}% reference is production capacity (laying-hen places), not retail volume.</li>
     <li>Price is the listed price (may include promotions) divided by egg count; not weighted by sales volume.</li>
   </ul>

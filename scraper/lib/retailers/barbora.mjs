@@ -141,17 +141,14 @@ export async function scrape({ waits = [15_000, 45_000] } = {}) {
       if (!p.title || seen.has(id)) continue;
       seen.add(id);
       // Barbora keeps out-of-stock lines in the category with status "outOfStock"
-      // (2026-11-21: 5 of 8 shell-egg lines, incl. the 4 cheapest). Since
-      // 2026-12-12 every listed line is counted, in stock or not, the same rule as
-      // Rimi (whose "temporarily unavailable" cards were always counted). An
-      // out-of-stock shell-egg line without a usable price or pack size is skipped.
+      // (2026-11-21: 5 of 8 shell-egg lines, incl. the 4 cheapest). Only lines
+      // that can be bought online that day are counted, the same rule as Rimi
+      // (Art's ruling 2026-12-13, reversing the count-all rule of 2026-12-12).
       const inStock = typeof p.status !== "string" || p.status === "active";
       if (!inStock) {
-        if (isShellEgg({ name: p.title }) && !(Number(p.price) > 0 && PACK_RE.test(p.title))) {
-          console.log(`  Barbora: skipped out-of-stock "${p.title}" (status ${p.status}): no usable price or pack size (price ${p.price})`);
-          continue;
-        }
+        console.log(`  Barbora: skipped out-of-stock "${p.title}" (status ${p.status})`);
         outOfStock++;
+        continue;
       }
       const price = p.price;
       out.push({
@@ -170,7 +167,7 @@ export async function scrape({ waits = [15_000, 45_000] } = {}) {
     }
     await new Promise(res => setTimeout(res, 300));
   }
-  if (outOfStock) console.log(`  Barbora: ${outOfStock} listed product(s) out of stock, counted`);
+  if (outOfStock) console.log(`  Barbora: skipped ${outOfStock} product(s) not in stock`);
   if (out.length === 0) throw new Error(`Barbora: no products parsed after retries (${failures.join(" | ")})`);
 
   // Shell-egg listings whose title gives no housing type: read the product-page
