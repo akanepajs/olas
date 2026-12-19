@@ -6,6 +6,10 @@
 // and `categoryPathUrl`. The production system is in the title (kūtī dētas /
 // brīvi turētu / bio / eko). Before the relaunch the same objects were in a
 // `window.b_productList = [ ... ]` array (versions/barbora_20261102v1.mjs).
+// Since about 2026-12-14 the site runs on React Router 7: the same loader data is
+// sent as `window.__reactRouterContext.streamController.enqueue("...")` text, a
+// flat JSON array whose entries point to each other by index (decodeStream below).
+// The Remix format is still read if it ever comes back.
 
 import { classify, isShellEgg } from "../classify.mjs";
 
@@ -15,6 +19,7 @@ const CATEGORIES = [
   "https://barbora.lv/c/ZEX6/piena-produkti-un-olas/olas/vistu-olas", // chicken eggs subcategory (belt and braces)
 ];
 const MARKER = "window.__remixContext = ";
+const STREAM_RE = /__reactRouterContext\.streamController\.enqueue\(("(?:[^"\\]|\\.)*")\)/g;
 
 // String-aware bracket scan from html[start] (an opening bracket): only count
 // brackets OUTSIDE JSON string literals, so a stray bracket inside a product
@@ -37,20 +42,55 @@ function scanJsonEnd(html, start) {
   return j;
 }
 
-function extractProductList(html) {
-  const i = html.indexOf(MARKER);
-  if (i < 0) return [];
-  const start = html.indexOf("{", i);
-  if (start < 0) return [];
-  let ctx;
-  try { ctx = JSON.parse(html.slice(start, scanJsonEnd(html, start))); } catch (e) {
-    console.error(`  Barbora: page-data JSON parse failed (${e.message})`);
-    return [];
+// Rebuild the loader data from React Router's streamed text. The first line is a
+// flat array: entry 0 is the root, an object {"_1": 2} means {[flat[1]]: flat[2]},
+// a list of numbers is a list of entry indexes, and a negative index stands for
+// null/undefined/NaN and similar. Lists that start with a string are special types
+// (dates, promises); none carries product data, so they become null.
+function decodeStream(text) {
+  const flat = JSON.parse(text.split("\n", 1)[0]);
+  const memo = new Map();
+  const get = (i) => {
+    if (i < 0) return null;
+    if (memo.has(i)) return memo.get(i);
+    const v = flat[i];
+    if (v === null || typeof v !== "object") return v;
+    if (Array.isArray(v)) {
+      if (typeof v[0] === "string") return null;
+      const arr = [];
+      memo.set(i, arr);
+      for (const ref of v) arr.push(get(ref));
+      return arr;
+    }
+    const obj = {};
+    memo.set(i, obj);
+    for (const [k, ref] of Object.entries(v)) obj[flat[Number(k.slice(1))]] = get(ref);
+    return obj;
+  };
+  return get(0);
+}
+
+// loaderData (route -> data) from either page format, or null if neither is there.
+function extractLoaderData(html) {
+  try {
+    const i = html.indexOf(MARKER);
+    if (i >= 0) {
+      const start = html.indexOf("{", i);
+      return JSON.parse(html.slice(start, scanJsonEnd(html, start)))?.state?.loaderData;
+    }
+    const text = [...html.matchAll(STREAM_RE)].map(m => JSON.parse(m[1])).join("");
+    return text ? decodeStream(text)?.loaderData : null;
+  } catch (e) {
+    console.error(`  Barbora: page-data parse failed (${e.message})`);
+    return null;
   }
+}
+
+function extractProductList(html) {
   // Take the inventories from every route's query cache rather than one named
   // route, so a renamed route file does not break the scrape.
   const out = [];
-  for (const route of Object.values(ctx?.state?.loaderData || {})) {
+  for (const route of Object.values(extractLoaderData(html) || {})) {
     for (const q of route?.dehydratedState?.queries || []) {
       const d = q?.state?.data;
       if (!Array.isArray(d?.inventories)) continue;
@@ -72,7 +112,7 @@ function describe(url, status, html, headers) {
   const slug = url.replace("https://barbora.lv/", "");
   if (html == null) return typeof status === "number" ? `${slug}: HTTP ${status}` : `${slug}: ${status}`;
   const t = html.match(/<title>([^<]{0,80})/i);
-  const marker = html.includes(MARKER) ? "marker present" : "no __remixContext marker";
+  const marker = html.includes(MARKER) ? "Remix marker present" : html.includes("streamController.enqueue(") ? "React Router stream present" : "no page-data marker";
   const cf = headers
     ? ["server", "cf-mitigated", "cf-ray"].filter(h => headers.get(h)).map(h => `${h}=${headers.get(h)}`).join(" ")
     : "";
