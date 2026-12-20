@@ -49,9 +49,13 @@ jobs:
       # Barbora's Cloudflare front sometimes refuses GitHub runners for a window
       # longer than the scraper's own ~1-minute retries but shorter than ~20
       # minutes (2026-10-02: red at 11:12, a manual re-run at 11:32 was fine).
-      # The runner writes nothing when an expected retailer fails, so re-running
-      # the whole scrape after a wait is safe. Three attempts: now, +10, +20 min.
+      # Re-running the whole scrape after a wait is safe: the runner writes nothing
+      # when both main shops fail, and only adds to the day's history row when one
+      # does (exit code 20). Three attempts: now, +10, +20 min. If the last state is
+      # "one shop failed", the other shops' rows are committed and published, and
+      # the final step turns the run red so that the failure e-mail still comes.
       - name: Scrape Latvian retailers
+        id: scrape
         working-directory: scraper
         run: |
           for wait in 0 600 1200; do
@@ -59,16 +63,36 @@ jobs:
               echo "Scrape failed; waiting $((wait / 60)) minutes before retrying."
               sleep "$wait"
             fi
-            node run_scrape_lv.mjs "${{ steps.vars.outputs.tag }}" "${{ steps.vars.outputs.date }}" && exit 0
+            rc=0
+            node run_scrape_lv.mjs "${{ steps.vars.outputs.tag }}" "${{ steps.vars.outputs.date }}" || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "partial=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$rc" -eq 20 ]; then partial=true; fi
           done
+          if [ "${partial:-false}" = true ]; then
+            echo "One main shop still failing after 3 attempts; publishing the others' history rows."
+            echo "partial=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "Scrape still failing after 3 attempts."
           exit 1
 
+      # On a partial day the snapshot is unchanged, so the figures are too. The page
+      # is rebuilt from the newest saved snapshot (on the first day of a quarter the
+      # new quarter's files do not exist yet).
       - name: Render figures
+        if: steps.scrape.outputs.partial != 'true'
         run: python scripts/make_figures_lv.py "${{ steps.vars.outputs.tag }}"
 
       - name: Build page
-        run: python scripts/build_olas_page.py "${{ steps.vars.outputs.tag }}"
+        run: |
+          tag="${{ steps.vars.outputs.tag }}"
+          if [ "${{ steps.scrape.outputs.partial }}" = true ]; then
+            tag="$(ls scraper/data/summary/*-LV_summary.json | sort | tail -1 | xargs basename | sed 's/_summary.json//')"
+          fi
+          python scripts/build_olas_page.py "$tag"
 
       - name: Commit and push if changed
         run: |
@@ -115,3 +139,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.EGGS_DISPATCH_TOKEN }}
         run: gh workflow run sync-en.yml -R akanepajs/eggs -f ref="$(git rev-parse HEAD)"
+
+      - name: Fail the run if a main shop could not be read
+        if: steps.scrape.outputs.partial == 'true'
+        run: |
+          echo "::error::Rimi or Barbora could not be read today; see the scrape step. The other shops' rows were saved."
+          exit 1

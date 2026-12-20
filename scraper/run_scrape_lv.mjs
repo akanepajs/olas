@@ -32,6 +32,10 @@ import { scrape as scrapeElvi }    from "./lib/retailers/elvi.mjs";
 // to weight unlabelled SKUs. Production-capacity proxy, not a retail volume share.
 const ANCHOR = 0.47;
 
+// Exit code for "one main shop failed, the others were saved to the history".
+// daily-scrape.yml reads it; keep the two in step.
+const PARTIAL_EXIT = 20;
+
 function defaultTag(d = new Date()) {
   const y = d.getFullYear();
   const q = Math.floor(d.getMonth() / 3) + 1;
@@ -69,7 +73,11 @@ function toCSV(rows, columns) {
   return head + "\n" + body + "\n";
 }
 
-async function appendHistory(date, summaryRows) {
+// partial = one of the two main shops failed. The record for the date is then
+// merged, not replaced, so an earlier good row for that date is never lost, and
+// a new record is marked partial: the page builder does not use a partial date
+// as the date of the main table, which still shows the last complete day.
+async function appendHistory(date, summaryRows, partial = false) {
   const path = "data/history/history.json";
   let hist = [];
   try {
@@ -89,6 +97,11 @@ async function appendHistory(date, summaryRows) {
       median_price_per_egg: b.median_price_per_egg,
     };
   }
+  if (partial) {
+    const prev = hist.find(h => h.date === date);
+    if (prev) rec.retailers = { ...prev.retailers, ...rec.retailers };
+    if (!prev || prev.partial) rec.partial = true;
+  }
   hist = hist.filter(h => h.date !== date); // upsert: one record per date
   hist.push(rec);
   hist.sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -100,7 +113,7 @@ async function appendHistory(date, summaryRows) {
 // Append the full product-level snapshot (shop, egg type, per-egg price, etc.) for
 // this date to a growing flat JSON series, so the complete data behind the figures
 // stays downloadable for every date (the per-tag raw files are overwritten daily).
-async function appendListingsHistory(date, allRows) {
+async function appendListingsHistory(date, allRows, partial = false) {
   const path = "data/history/listings_history.json";
   let hist = [];
   try {
@@ -121,7 +134,9 @@ async function appendListingsHistory(date, allRows) {
       pack_count: r.pack_count,
       price_per_egg: r.price_per_egg,
     }));
-  hist = hist.filter(rec => rec.date !== date); // upsert: replace this date's rows
+  // Upsert: replace this date's rows (on a partial day, only those of the shops read now).
+  const readNow = new Set(today.map(r => r.retailer));
+  hist = hist.filter(rec => rec.date !== date || (partial && !readNow.has(rec.retailer)));
   hist.push(...today);
   hist.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.retailer.localeCompare(b.retailer)));
   await mkdir("data/history", { recursive: true });
@@ -158,16 +173,20 @@ async function main() {
 
   // Fail loudly if a real data retailer (not an external_only stub) threw. A
   // transient outage or page-structure change must NOT be silently committed as
-  // a 0%/"no catalogue" row and a permanent gap in the history series: exit
-  // non-zero and write nothing, so the daily CI run goes red and the prior
-  // committed snapshot stays live until a human looks.
+  // a 0%/"no catalogue" row. Both main shops down: write nothing, exit 1. One
+  // down: save the other shops' rows to the history series only, leave the
+  // current-snapshot files (main table, figures) at the last complete day, and
+  // exit PARTIAL_EXIT, so the CI run still goes red and a human looks. Before
+  // 2026-12-20 one failed shop discarded the other's data too (Rimi was lost on
+  // 2026-12-16 to 12-18 while only Barbora was broken).
   const EXPECTED = ["Rimi", "Barbora"];
   const failedExpected = all.filter(r => r.error && EXPECTED.includes(r.retailer)).map(r => r.retailer);
-  if (failedExpected.length) {
+  if (failedExpected.length === EXPECTED.length) {
     console.error(`\nFATAL: expected retailer(s) failed: ${failedExpected.join(", ")}. Writing nothing; exiting non-zero.`);
     process.exitCode = 1;
     return;
   }
+  const partial = failedExpected.length > 0;
 
   for (const r of all) {
     if (r.error || r.source === "external_only") {
@@ -193,8 +212,10 @@ async function main() {
 
   const cols = ["retailer", "source", "name", "price_text", "price_eur", "pack_count", "price_per_egg",
     "eu_code", "production_label", "classify_source", "is_shell_egg", "cage_free", "note", "error"];
-  await writeFile(`data/raw/${tag}_listings.csv`, toCSV(all, cols), "utf8");
-  await writeFile(`data/raw/${tag}_listings.json`, JSON.stringify(all, null, 2), "utf8");
+  if (!partial) {
+    await writeFile(`data/raw/${tag}_listings.csv`, toCSV(all, cols), "utf8");
+    await writeFile(`data/raw/${tag}_listings.json`, JSON.stringify(all, null, 2), "utf8");
+  }
 
   const byRetailer = {};
   for (const r of all) {
@@ -236,11 +257,17 @@ async function main() {
   }
   const summaryRows = Object.values(byRetailer);
   const sumCols = ["retailer", "total_listings", "shell_egg_listings", "organic", "free_range", "barn", "caged", "unknown", "cage_free_listings", "cage_free_share_strict_pct", "cage_free_share_anchor_pct", "median_price_per_egg", "note"];
-  await writeFile(`data/summary/${tag}_summary.csv`, toCSV(summaryRows, sumCols), "utf8");
-  await writeFile(`data/summary/${tag}_summary.json`, JSON.stringify(summaryRows, null, 2), "utf8");
+  if (!partial) {
+    await writeFile(`data/summary/${tag}_summary.csv`, toCSV(summaryRows, sumCols), "utf8");
+    await writeFile(`data/summary/${tag}_summary.json`, JSON.stringify(summaryRows, null, 2), "utf8");
+  }
 
-  await appendHistory(runDate, summaryRows);
-  await appendListingsHistory(runDate, all);
+  await appendHistory(runDate, summaryRows, partial);
+  await appendListingsHistory(runDate, all, partial);
+  if (partial) {
+    console.error(`\nPARTIAL: ${failedExpected.join(", ")} failed. Saved the other shops to the history only; exiting ${PARTIAL_EXIT}.`);
+    process.exitCode = PARTIAL_EXIT;
+  }
 
   console.log(`\nNational cage-free anchor: ${Math.round(ANCHOR * 100)}% (Latvia production capacity, Eglitis & Kanepajs 2026)`);
   console.log("Summary by retailer (chicken shell eggs only):");

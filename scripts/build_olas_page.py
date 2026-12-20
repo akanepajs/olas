@@ -296,7 +296,16 @@ def build(tag, olas_dir):
     summary = json.loads((root / "scraper" / "data" / "summary" / f"{tag}_summary.json").read_text(encoding="utf-8"))
     hist_path = root / "scraper" / "data" / "history" / "history.json"
     history = json.loads(hist_path.read_text(encoding="utf-8")) if hist_path.exists() else []
-    data_date = max((h["date"] for h in history), default=date.today().isoformat())
+    # A partial record (one main shop failed that day) is in the history table only;
+    # the main table and figures still show the last complete day.
+    data_date = max((h["date"] for h in history if not h.get("partial")), default=date.today().isoformat())
+    part = any(h.get("partial") for h in history)
+    gaps_lv = " Dažās dienās datu nav, piemēram, ja automātiskā ielāde neizdevās." + (" Dažās dienās tā paša iemesla dēļ trūkst viena veikala datu." if part else "")
+    gaps_en = " Some days are missing, for example when the automatic collection failed." + (" On some days one shop is missing for the same reason." if part else "")
+    # The counting rule changed on 2026-12-13 (commit 89ec2a3); the older rows were
+    # not recomputed, so the break is stated above the table.
+    rule_lv = " Kopš 2026-12-13 Rimi un Barboras rindās skaitītas tikai tajā dienā tiešsaistē nopērkamās pozīcijas; pirms tam Rimi (un daļā dienu arī Barbora) skaitītas arī īslaicīgi nepieejamās, tāpēc rindas pirms un pēc šī datuma nav tieši salīdzināmas."
+    rule_en = " Since 2026-12-13 the Rimi and Barbora rows count only listings that could be bought online that day; before that, Rimi (and on some days Barbora) also counted temporarily unavailable ones, so rows before and after that date are not directly comparable."
 
     def b64(name):
         return base64.b64encode((root / name).read_bytes()).decode("ascii")
@@ -323,9 +332,9 @@ def build(tag, olas_dir):
         if lk.get(key, {}).get("cage_free_share_strict_pct") is not None
     )
     single = [k for k in RETAILER_ORDER if lk.get(k, {}).get("shell_egg_listings") == 1]
-    single_lv = (f"<li>{' un '.join(single)} tiešsaistē ir tikai viena olu pozīcija, tāpēc {'tā' if len(single) == 1 else 'to'} bezsprostu īpatsvars un mediānā cena balstās uz vienu produktu un var neatspoguļot visu veikala plauktu"
+    single_lv = (f"<li>{' un '.join(single)} šajā dienā skaitīta tikai viena olu pozīcija, tāpēc {'tā' if len(single) == 1 else 'to'} bezsprostu īpatsvars un mediānā cena balstās uz vienu produktu un var neatspoguļot visu veikala plauktu"
                  + (" (top! vietne rāda tikai TOP pašu zīmola TIP TOP olas)" if "top!" in single else "") + ".</li>") if single else ""
-    single_en = (f"<li>{' and '.join(single)} {'lists' if len(single) == 1 else 'list'} only one egg product online, so {'its' if len(single) == 1 else 'their'} cage-free share and median price rest on a single product and may not reflect the whole store shelf"
+    single_en = (f"<li>{' and '.join(single)} {'has' if len(single) == 1 else 'have'} only one egg product counted that day, so {'its' if len(single) == 1 else 'their'} cage-free share and median price rest on a single product and may not reflect the whole store shelf"
                  + (" (etop.lv shows only TOP's own TIP TOP brand)" if "top!" in single else "") + ".</li>") if single else ""
     med_items = [(k, lk.get(k, {}).get("median_price_per_egg")) for k in RETAILER_ORDER]
     med_list_lv = ", ".join(f"{k} {fmt_eur(v)} €/olu" for k, v in med_items if v is not None)
@@ -385,7 +394,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Metode</h2>
-  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē (pozīcijas, kas īslaicīgi nav pieejamas vai nav noliktavā, izlaistas), un katra klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio) vai, ja nosaukumā nav ne koda, ne atslēgvārdu, Barboras produkta lapas aprakstā. Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
+  <p>No katra tirgotāja tiešsaistes kataloga tika nolasītas visas vistu (čaumalas) olu pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē (Rimi un Barbora) vai kas tajā dienā ir spēkā kā piedāvājums veikalos (Lidl); pozīcijas, kas īslaicīgi nav pieejamas vai nav noliktavā, izlaistas. Katra pozīcija klasificēta pēc ES ražošanas koda (0 bioloģiskās, 1 brīvās turēšanas, 2 kūtī dētas, 3 sprostos), izmantojot olu marķējuma kodu (Nr.0/1/2/3) un/vai atslēgvārdus produkta nosaukumā (kūtī dētas, sprostos, brīvās turēšanas, eko/bio) vai, ja nosaukumā nav ne koda, ne atslēgvārdu, Barboras produkta lapas aprakstā. Paipalu olas un olu produkti (olu baltums u.c.) izslēgti. <strong>Bezsprostu %</strong> = kodi 0/1/2 attiecībā pret visām vistu olu pozīcijām. {unk_lv}</p>
 
   <h2>Sortimenta segums</h2>
   <p>No sešiem lielajiem tīkliem {have_lv} ir mašīnlasāms tiešsaistes olu katalogs ({names_lv}{lidl_note_lv}).{lidl_offer_lv}{top_lv}{lidl_gap_lv} Pārējie:</p>
@@ -395,7 +404,7 @@ def build(tag, olas_dir):
   <ul>
     <li>Šis ir plauktu klātbūtnes rādītājs pēc SKU skaita, nevis pārdošanas apjoma īpatsvars. Tirgotājs ar 90% bezsprostu SKU joprojām var pārdot daudz sprostos dētu olu, ja lētākās, liela apjoma olas ir sprostos dētas.</li>
     {single_lv}
-    <li>Skaitītas tikai pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē, tāpēc pozīciju skaits un mediāna mainās līdzi krājumiem, un īslaicīgi nepieejama pozīcija tajā dienā nav redzama. Lidl piedāvājumi, kas vēl nav nonākuši veikalos, nav skaitīti.</li>
+    <li>Skaitītas tikai pozīcijas, ko attiecīgajā dienā var nopirkt tiešsaistē (Rimi un Barbora) vai kas tajā dienā ir spēkā kā piedāvājums veikalos (Lidl), tāpēc pozīciju skaits un mediāna mainās līdzi krājumiem, un īslaicīgi nepieejama pozīcija tajā dienā nav redzama. Lidl piedāvājumi, kas vēl nav nonākuši veikalos, nav skaitīti.</li>
     <li>{NATIONAL_CF_PCT}% atsauce ir ražošanas jaudas (dējējvistu vietu) īpatsvars, nevis mazumtirdzniecības apjoms.</li>
     <li>Cena ir norādītā cena (var ietvert akcijas) dalīta ar olu skaitu; nav svērta pēc pārdotā apjoma.</li>
   </ul>
@@ -409,7 +418,7 @@ def build(tag, olas_dir):
   </ul>
 
   <h2>Vēsture</h2>
-  <p>Datu kopa tiek automātiski atjaunināta katru dienu. Tabulā zemāk ir kopsavilkums (bezsprostu % un mediānā cena par olu katram datumam).{hist_note_lv} Pilnie produktu līmeņa dati par katru momentuzņēmumu (veikals, cena, olu veids katrai pozīcijai) ir lejupielādējami <a href="{DATA_HISTORY_URL}">kā JSON GitHub vietnē</a>.</p>
+  <p>Datu kopa tiek automātiski atjaunināta katru dienu.{gaps_lv} Tabulā zemāk ir kopsavilkums (bezsprostu % un mediānā cena par olu katram datumam).{rule_lv}{hist_note_lv} Pilnie produktu līmeņa dati par katru momentuzņēmumu (veikals, cena, olu veids katrai pozīcijai) ir lejupielādējami <a href="{DATA_HISTORY_URL}">kā JSON GitHub vietnē</a>.</p>
   {hist_lv}
 
   <div class="disclosure">Analīzei un teksta sagatavošanai izmantots Claude Code.</div>
@@ -437,7 +446,7 @@ def build(tag, olas_dir):
   </figure>
 
   <h2>Method</h2>
-  <p>Every chicken shell-egg listing in each retailer's online catalogue that could be bought online that day was read (listings temporarily unavailable or out of stock were skipped) and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic) or, where the name has neither, in Barbora's product-page description. Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
+  <p>Every chicken shell-egg listing in each retailer's online catalogue that could be bought online that day (Rimi and Barbora) or was a current in-store offer that day (Lidl) was read (listings temporarily unavailable or out of stock were skipped) and classified by EU production code (0 organic, 1 free-range, 2 barn, 3 caged), using the egg-marking code in the name (Nr.0/1/2/3) and/or production keywords (kuti detas = barn, sprostos = caged, brivas turesanas = free-range, eko/bio = organic) or, where the name has neither, in Barbora's product-page description. Quail eggs and egg products (egg white, etc.) were excluded. <strong>Cage-free %</strong> = codes 0/1/2 over all chicken shell-egg listings. {unk_en}</p>
 
   <h2>Coverage</h2>
   <p>Of six large chains, {have_en} have a machine-readable online egg catalogue ({names_en}{lidl_note_en}).{lidl_offer_en}{top_en}{lidl_gap_en} The others:</p>
@@ -447,7 +456,7 @@ def build(tag, olas_dir):
   <ul>
     <li>Shelf presence by SKU count, not sales volume. A retailer with 90% cage-free SKUs could still sell many caged eggs if the cheap, high-volume lines are caged.</li>
     {single_en}
-    <li>Only listings that could be bought online that day are counted, so listing counts and medians move with stock, and a line that is temporarily unavailable does not show that day. Lidl offers that have not yet reached the shops are not counted.</li>
+    <li>Only listings that could be bought online that day (Rimi and Barbora) or were current in-store offers that day (Lidl) are counted, so listing counts and medians move with stock, and a line that is temporarily unavailable does not show that day. Lidl offers that have not yet reached the shops are not counted.</li>
     <li>The {NATIONAL_CF_PCT}% reference is production capacity (laying-hen places), not retail volume.</li>
     <li>Price is the listed price (may include promotions) divided by egg count; not weighted by sales volume.</li>
   </ul>
@@ -461,7 +470,7 @@ def build(tag, olas_dir):
   </ul>
 
   <h2>History</h2>
-  <p>The dataset is refreshed automatically each day. The table below is a summary (cage-free % and median price per egg for each date).{hist_note_en} The full product-level data behind every snapshot (shop, price, egg type for each listing) is downloadable as <a href="{DATA_HISTORY_URL}">JSON on GitHub</a>.</p>
+  <p>The dataset is refreshed automatically each day.{gaps_en} The table below is a summary (cage-free % and median price per egg for each date).{rule_en}{hist_note_en} The full product-level data behind every snapshot (shop, price, egg type for each listing) is downloadable as <a href="{DATA_HISTORY_URL}">JSON on GitHub</a>.</p>
   {hist_en}
 
   <div class="disclosure">Claude Code used for analysis and drafting.</div>
