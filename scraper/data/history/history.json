@@ -3709,5 +3709,23 @@
         "median_price_per_egg": 0.1494
       }
     }
+  },
+  {
+    "date": "2027-01-01",
+    "retailers": {
+      "Rimi": {
+        "n": 10,
+        "cage_free_share_strict_pct": 90,
+        "cage_free_share_anchor_pct": 90,
+        "median_price_per_egg": 0.2545
+      },
+      "Lidl": {
+        "n": 1,
+        "cage_free_share_strict_pct": 100,
+        "cage_free_share_anchor_pct": 100,
+        "median_price_per_egg": 0.1494
+      }
+    },
+    "partial": true
   }
 ]
